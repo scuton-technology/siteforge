@@ -72,6 +72,7 @@ Feeding the generated `CLAUDE.md` to Claude Code with the single prompt *"Read C
 **Build status:** `✓ Compiled successfully` on the first try. All 5 locale-prefixed pages generated, TypeScript clean, zero hardcoded user-facing strings.
 
 **Key observations from the test:**
+
 - Claude Code respected every design token verbatim. The brutalist button used the exact `shadow-[4px_4px_0_0_rgba(0,0,0,1)]` offset shadow from the brief, not a generic `shadow-md`.
 - The hero used React Three Fiber (not a random CSS animation) because the `showcase` animation level explicitly demanded WebGL.
 - All three languages got realistic content — not lorem ipsum — because the brief's `DO NOT` list banned it.
@@ -95,16 +96,16 @@ Once published to npm:
 
 ```bash
 # Interactive mode
-npx siteforge init
+npx @scuton/siteforge init
 
 # Use a preset
-npx siteforge init --preset saas-az
-npx siteforge init --preset portfolio-minimal
-npx siteforge init --preset blog-mdx
+npx @scuton/siteforge init --preset saas-az
+npx @scuton/siteforge init --preset portfolio-minimal
+npx @scuton/siteforge init --preset blog-mdx
 
 # Start from a brainstorm session
 # (First run /siteforge-brainstorm in Claude Code to produce .siteforge/brainstorm.json)
-npx siteforge init --brainstorm
+npx @scuton/siteforge init --brainstorm
 ```
 
 ## The 14-phase setup
@@ -195,6 +196,7 @@ node dist/cli.js init   # test locally
 **Current:** v0.1.0-alpha — pre-release, build from source. The CLAUDE.md generator is production-tested (see [Does it actually work?](#does-it-actually-work)) and produces rich briefs that Claude Code can turn into complete Next.js 15 projects.
 
 ### v0.1.0 — MVP (in progress)
+
 - [x] 14-phase interactive setup flow
 - [x] Design Language phase with 17 sub-questions (style, mood, density, radius, shadow, background, typography, components, buttons, icons, hero layout, animation)
 - [x] Coherence resolver — auto-corrects conflicting design choices
@@ -208,12 +210,14 @@ node dist/cli.js init   # test locally
 - [ ] npm publish
 
 ### v0.2.0 — Framework expansion
+
 - [ ] Astro generator
 - [ ] Vite + React generator
 - [ ] Static HTML generator
 - [ ] `siteforge upgrade` command
 
 ### v0.3.0 — Ecosystem
+
 - [ ] Theme marketplace
 - [ ] Plugin system for custom question packs
 - [ ] Community presets
@@ -221,6 +225,7 @@ node dist/cli.js init   # test locally
 ## Contributing
 
 This is early — issues, PRs, and discussion very welcome. Good first contributions:
+
 - Expand one of the stub question modules in `src/questions/_stubs.ts`
 - Add a new preset in `src/utils/presets.ts`
 - Improve a design style's coherence rules in `src/generators/coherence.ts`

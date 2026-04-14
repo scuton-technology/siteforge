@@ -1,6 +1,6 @@
 {
-  "name": "siteforge",
-  "version": "0.1.1",
+  "name": "@scuton/siteforge",
+  "version": "0.1.2",
   "description": "Interactive website builder for Claude Code — ask questions, generate CLAUDE.md, let Claude Code build your site",
   "keywords": [
     "claude-code",
@@ -29,7 +29,7 @@
   },
   "type": "module",
   "bin": {
-    "siteforge": "./dist/cli.js"
+    "siteforge": "dist/cli.js"
   },
   "files": [
     "dist",
