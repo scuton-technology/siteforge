@@ -1,0 +1,197 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/scuton-technology/siteforge/blob/main/schemas/brainstorm.json",
+  "title": "Siteforge Brainstorm Output",
+  "description": "Schema for .siteforge/brainstorm.json produced by the /siteforge-brainstorm slash command",
+  "type": "object",
+  "required": [
+    "version",
+    "createdAt",
+    "productName",
+    "productType",
+    "targetAudience",
+    "valueProposition",
+    "pricingModel",
+    "competitors",
+    "differentiators",
+    "suggestedDefaults",
+    "contentHints"
+  ],
+  "properties": {
+    "version": { "type": "string", "const": "1.0" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "productName": { "type": "string", "minLength": 1 },
+    "productType": {
+      "type": "string",
+      "enum": ["saas", "portfolio", "blog", "ecommerce", "landing", "dashboard", "custom"]
+    },
+    "targetAudience": { "type": "string", "minLength": 1 },
+    "valueProposition": { "type": "string", "minLength": 1 },
+    "pricingModel": {
+      "type": "string",
+      "enum": ["free", "freemium", "subscription", "one-time", "usage-based"]
+    },
+    "competitors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["url", "designLanguage", "tone", "strengths", "weaknesses"],
+        "properties": {
+          "url": { "type": "string" },
+          "designLanguage": { "type": "string" },
+          "tone": { "type": "string" },
+          "strengths": { "type": "array", "items": { "type": "string" } },
+          "weaknesses": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "differentiators": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "suggestedDefaults": {
+      "type": "object",
+      "properties": {
+        "region": { "enum": ["AZ", "TR", "US", "EU", "global", "other"] },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "defaultLanguage": { "type": "string" },
+        "currency": { "enum": ["AZN", "TRY", "USD", "EUR", "GBP"] },
+        "payment": {
+          "enum": ["paddle", "stripe", "iyzico", "lemonsqueezy", "localcard-az", "paytr", "none"]
+        },
+        "paymentModel": {
+          "enum": ["subscription", "one-time", "credit-pack", "usage-based", "none"]
+        },
+        "auth": {
+          "enum": ["nextauth", "clerk", "supabase", "better-auth", "custom-jwt", "none"]
+        },
+        "database": {
+          "enum": [
+            "postgres-prisma",
+            "postgres-drizzle",
+            "supabase",
+            "sqlite-prisma",
+            "mongodb",
+            "none"
+          ]
+        },
+        "cms": {
+          "enum": ["hardcoded", "mdx", "sanity", "contentful", "notion", "strapi", "directus"]
+        },
+        "email": {
+          "enum": ["mailcow", "resend", "sendgrid", "postmark", "aws-ses", "none"]
+        },
+        "deployment": {
+          "enum": [
+            "self-host-vps",
+            "vercel",
+            "cloudflare-pages",
+            "netlify",
+            "docker",
+            "railway"
+          ]
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "navigation",
+              "hero",
+              "features",
+              "how-it-works",
+              "pricing",
+              "testimonials",
+              "team",
+              "faq",
+              "blog-preview",
+              "newsletter",
+              "footer",
+              "cookie-banner"
+            ]
+          }
+        },
+        "style": {
+          "enum": [
+            "minimalist-modern",
+            "bold-editorial",
+            "glassmorphism",
+            "neo-brutalist",
+            "bento-grid",
+            "retro",
+            "cyberpunk",
+            "organic",
+            "corporate",
+            "playful",
+            "luxury",
+            "custom"
+          ]
+        },
+        "mood": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "professional",
+              "playful",
+              "luxurious",
+              "technical",
+              "trustworthy",
+              "energetic",
+              "warm",
+              "modern",
+              "nostalgic",
+              "bold",
+              "calm",
+              "mysterious"
+            ]
+          },
+          "maxItems": 3
+        },
+        "layoutDensity": { "enum": ["spacious", "balanced", "dense"] },
+        "borderRadius": { "enum": ["sharp", "subtle", "rounded", "pill"] },
+        "shadowStyle": { "enum": ["none", "soft", "hard", "neon", "layered"] },
+        "background": {
+          "enum": ["solid", "subtle-gradient", "mesh-gradient", "animated", "grid", "noise"]
+        },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "theme": { "enum": ["light", "dark", "both", "system"] },
+        "typography": {
+          "enum": [
+            "modern-sans",
+            "geometric-sans",
+            "humanist-sans",
+            "classic-serif",
+            "modern-serif",
+            "mono",
+            "mixed"
+          ]
+        },
+        "animation": {
+          "enum": ["none", "subtle", "medium", "heavy", "showcase"]
+        },
+        "heroLayout": {
+          "enum": [
+            "centered",
+            "split",
+            "fullscreen-video",
+            "animated-gradient",
+            "3d",
+            "asymmetric",
+            "terminal"
+          ]
+        }
+      }
+    },
+    "contentHints": {
+      "type": "object",
+      "properties": {
+        "heroHeadline": { "type": "string" },
+        "heroSubheadline": { "type": "string" },
+        "valueProps": { "type": "array", "items": { "type": "string" } },
+        "ctaPrimary": { "type": "string" },
+        "ctaSecondary": { "type": "string" },
+        "sectionNames": { "type": "object" }
+      }
+    }
+  }
+}
