@@ -6,7 +6,7 @@
 
 Ask questions → generate `CLAUDE.md` → let Claude Code build your site.
 
-[![Status](https://img.shields.io/badge/status-pre--release-orange.svg)](https://github.com/scuton-technology/siteforge)
+[![Status](https://img.shields.io/badge/status-pre--release-orange.svg)](https://github.com/sabahattink/siteforge)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](https://nodejs.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -84,7 +84,7 @@ The whole pipeline — from clicking through setup to a running `npm run dev` �
 > **Note:** Siteforge is currently pre-release. `npx siteforge init` will be the canonical command once v0.1.0 ships to npm. Until then, clone and build from source:
 
 ```bash
-git clone https://github.com/scuton-technology/siteforge.git
+git clone https://github.com/sabahattink/siteforge.git
 cd siteforge
 pnpm install
 pnpm build
@@ -182,7 +182,7 @@ After setup, you run `claude` in the project directory and Claude Code reads `CL
 ## Development
 
 ```bash
-git clone git@github.com:scuton-technology/siteforge.git
+git clone git@github.com:sabahattink/siteforge.git
 cd siteforge
 pnpm install
 pnpm dev           # watch mode
@@ -227,7 +227,7 @@ This is early — issues, PRs, and discussion very welcome. Good first contribut
 
 ## License
 
-MIT © [Scuton Technology](https://scuton.com)
+MIT © [Sabahattin Kalkan](https://sabahattinkalkan.com)
 
 ---
 
