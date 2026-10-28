@@ -112,14 +112,14 @@ const PRESETS: Record<PresetName, Partial<SiteforgeConfig>> = {
   },
 };
 
-export async function loadPreset(
+export function loadPreset(
   name: string
 ): Promise<Partial<SiteforgeConfig> | null> {
   if (!(name in PRESETS)) {
     console.warn(`⚠ Unknown preset "${name}". Available: ${Object.keys(PRESETS).join(', ')}`);
-    return null;
+    return Promise.resolve(null);
   }
-  return PRESETS[name as PresetName];
+  return Promise.resolve(PRESETS[name as PresetName]);
 }
 
 export function listPresets(): PresetName[] {

@@ -45,11 +45,12 @@
     "dev": "tsup src/cli.ts --format esm --watch --onSuccess \"node dist/cli.js\"",
     "build": "tsup src/cli.ts --format esm --dts --clean",
     "start": "node dist/cli.js",
-    "lint": "eslint src --ext .ts",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest",
+    "test": "vitest run",
     "sample": "tsx scripts/sample-claude-md.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@inquirer/prompts": "^7.2.0",
@@ -61,11 +62,14 @@
     "picocolors": "^1.1.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^22.10.0",
+    "eslint": "^10.13.0",
     "tsup": "^8.3.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
+    "typescript-eslint": "^8.72.1",
     "vitest": "^2.1.8"
   }
 }

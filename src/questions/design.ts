@@ -47,7 +47,7 @@ export async function askDesign(
     )
   );
 
-  const style = (await select({
+  const style = await select<DesignStyle>({
     message: 'Design style (closest match):',
     choices: [
       { name: 'Minimalist Modern  — Linear, Vercel, Stripe', value: 'minimalist-modern' },
@@ -64,7 +64,7 @@ export async function askDesign(
       { name: 'Custom             — Describe in your own words', value: 'custom' },
     ],
     default: 'minimalist-modern',
-  })) as DesignStyle;
+  });
 
   const referenceInput = await input({
     message: 'Reference sites (comma-separated URLs, optional):',
@@ -75,7 +75,7 @@ export async function askDesign(
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const mood = (await checkbox({
+  const mood = await checkbox<Mood>({
     message: 'Mood (pick up to 3):',
     choices: [
       { name: 'Professional', value: 'professional' },
@@ -94,9 +94,9 @@ export async function askDesign(
     required: true,
     validate: (choices) =>
       choices.length <= 3 || 'Pick at most 3 moods',
-  })) as Mood[];
+  });
 
-  const layoutDensity = (await select({
+  const layoutDensity = await select<LayoutDensity>({
     message: 'Layout density:',
     choices: [
       { name: 'Spacious   (py-24, gap-12)', value: 'spacious' },
@@ -104,9 +104,9 @@ export async function askDesign(
       { name: 'Dense      (py-8, gap-4)', value: 'dense' },
     ],
     default: 'spacious',
-  })) as LayoutDensity;
+  });
 
-  const borderRadius = (await select({
+  const borderRadius = await select<BorderRadiusStyle>({
     message: 'Border radius style:',
     choices: [
       { name: 'Sharp      rounded-none', value: 'sharp' },
@@ -115,9 +115,9 @@ export async function askDesign(
       { name: 'Pill       rounded-full', value: 'pill' },
     ],
     default: 'rounded',
-  })) as BorderRadiusStyle;
+  });
 
-  const shadow = (await select({
+  const shadow = await select<ShadowStyle>({
     message: 'Shadow style:',
     choices: [
       { name: 'None       no shadows, flat', value: 'none' },
@@ -127,9 +127,9 @@ export async function askDesign(
       { name: 'Layered    multi-layer depth', value: 'layered' },
     ],
     default: 'soft',
-  })) as ShadowStyle;
+  });
 
-  const background = (await select({
+  const background = await select<BackgroundStyle>({
     message: 'Background style:',
     choices: [
       { name: 'Solid            single color', value: 'solid' },
@@ -140,7 +140,7 @@ export async function askDesign(
       { name: 'Noise texture    film grain', value: 'noise' },
     ],
     default: 'solid',
-  })) as BackgroundStyle;
+  });
 
   const primaryColor = await input({
     message: 'Primary color (hex):',
@@ -149,7 +149,7 @@ export async function askDesign(
       /^#[0-9a-fA-F]{6}$/.test(v) || 'Enter a valid hex color like #6366f1',
   });
 
-  const paletteMode = (await select({
+  const paletteMode = await select<PaletteMode>({
     message: 'Color palette mode:',
     choices: [
       { name: 'Single accent   accent + gray scale', value: 'single-accent' },
@@ -158,9 +158,9 @@ export async function askDesign(
       { name: 'Monochromatic   shades of one color', value: 'monochromatic' },
     ],
     default: 'single-accent',
-  })) as PaletteMode;
+  });
 
-  const theme = (await select({
+  const theme = await select<ThemeMode>({
     message: 'Theme mode:',
     choices: [
       { name: 'Light only', value: 'light' },
@@ -169,9 +169,9 @@ export async function askDesign(
       { name: 'System (OS preference)', value: 'system' },
     ],
     default: 'system',
-  })) as ThemeMode;
+  });
 
-  const typography = (await select({
+  const typography = await select<TypographyStyle>({
     message: 'Typography style:',
     choices: [
       { name: 'Modern Sans       Inter, Geist, Manrope', value: 'modern-sans' },
@@ -183,9 +183,9 @@ export async function askDesign(
       { name: 'Mixed             serif heading + sans body', value: 'mixed' },
     ],
     default: 'modern-sans',
-  })) as TypographyStyle;
+  });
 
-  const typeScale = (await select({
+  const typeScale = await select<TypeScale>({
     message: 'Type scale:',
     choices: [
       { name: 'Compact    smaller, info-dense', value: 'compact' },
@@ -193,9 +193,9 @@ export async function askDesign(
       { name: 'Dramatic   large headings (editorial)', value: 'dramatic' },
     ],
     default: 'balanced',
-  })) as TypeScale;
+  });
 
-  const componentStyle = (await select({
+  const componentStyle = await select<ComponentStyle>({
     message: 'Component style:',
     choices: [
       { name: 'Flat           no shadows, clean', value: 'flat' },
@@ -206,9 +206,9 @@ export async function askDesign(
       { name: 'Raised         prominent shadow, 3D feel', value: 'raised' },
     ],
     default: 'flat',
-  })) as ComponentStyle;
+  });
 
-  const buttonStyle = (await select({
+  const buttonStyle = await select<ButtonStyle>({
     message: 'Button style:',
     choices: [
       { name: 'Solid + pill', value: 'solid-pill' },
@@ -219,9 +219,9 @@ export async function askDesign(
       { name: 'Neo-brutalist (offset shadow)', value: 'neo-brutalist' },
     ],
     default: 'solid-rounded',
-  })) as ButtonStyle;
+  });
 
-  const iconStyle = (await select({
+  const iconStyle = await select<IconStyle>({
     message: 'Icon style:',
     choices: [
       { name: 'Outline     stroke-based (Lucide, Heroicons)', value: 'outline' },
@@ -231,9 +231,9 @@ export async function askDesign(
       { name: '3D          isometric / 3D set', value: '3d' },
     ],
     default: 'outline',
-  })) as IconStyle;
+  });
 
-  const imageStyle = (await select({
+  const imageStyle = await select<ImageStyle>({
     message: 'Image / visual style:',
     choices: [
       { name: 'Photography       real photos', value: 'photography' },
@@ -244,9 +244,9 @@ export async function askDesign(
       { name: 'None              typography + color only', value: 'none' },
     ],
     default: 'screenshots',
-  })) as ImageStyle;
+  });
 
-  const animation = (await select({
+  const animation = await select<AnimationLevel>({
     message: 'Animation level:',
     choices: [
       { name: 'None      zero animations', value: 'none' },
@@ -256,9 +256,9 @@ export async function askDesign(
       { name: 'Showcase  Awwwards-level (WebGL, scroll-driven)', value: 'showcase' },
     ],
     default: 'medium',
-  })) as AnimationLevel;
+  });
 
-  const heroLayout = (await select({
+  const heroLayout = await select<HeroLayout>({
     message: 'Hero section layout:',
     choices: [
       { name: 'Centered classic      headline + CTA in center', value: 'centered' },
@@ -270,7 +270,7 @@ export async function askDesign(
       { name: 'Terminal / code       code block hero (dev tool)', value: 'terminal' },
     ],
     default: 'centered',
-  })) as HeroLayout;
+  });
 
   return {
     style,

@@ -45,8 +45,9 @@ function detectRegion(): Region {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     // Exact match first
-    if (timezone in TIMEZONE_TO_REGION) {
-      return TIMEZONE_TO_REGION[timezone] as Region;
+    const exact = TIMEZONE_TO_REGION[timezone];
+    if (exact) {
+      return exact;
     }
 
     // Prefix match for broad zones

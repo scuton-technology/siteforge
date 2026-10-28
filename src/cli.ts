@@ -8,7 +8,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import gradient from 'gradient-string';
-import { runInit } from './commands/init.js';
+import { runInit, type InitOptions } from './commands/init.js';
 import { runUpgrade } from './commands/upgrade.js';
 
 const VERSION = '0.1.1';
@@ -46,7 +46,7 @@ program
   .option('-y, --yes', 'Skip prompts, use defaults or brainstorm data')
   .option('--no-install', 'Skip dependency installation')
   .option('--no-git', 'Skip git initialization')
-  .action(async (projectName, options) => {
+  .action(async (projectName: string | undefined, options: Omit<InitOptions, 'projectName'>) => {
     showBanner();
     await runInit({ projectName, ...options });
   });

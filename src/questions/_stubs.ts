@@ -30,7 +30,7 @@ export async function askProductType(opts: {
   skip: boolean;
 }): Promise<ProductType> {
   if (opts.skip && opts.default) return opts.default;
-  return (await select({
+  return await select<ProductType>({
     message: 'What kind of site are you building?',
     default: opts.default ?? 'saas',
     choices: [
@@ -42,13 +42,13 @@ export async function askProductType(opts: {
       { name: 'Dashboard', value: 'dashboard' },
       { name: 'Custom', value: 'custom' },
     ],
-  })) as ProductType;
+  });
 }
 
 // ---------- framework.ts ----------
 export async function askFramework(opts: { skip: boolean }): Promise<Framework> {
   if (opts.skip) return 'nextjs';
-  return (await select({
+  return await select<Framework>({
     message: 'Framework:',
     default: 'nextjs',
     choices: [
@@ -57,117 +57,117 @@ export async function askFramework(opts: { skip: boolean }): Promise<Framework> 
       { name: 'React + Vite', value: 'vite-react' },
       { name: 'Static HTML/CSS/JS', value: 'static-html' },
     ],
-  })) as Framework;
+  });
 }
 
 // ---------- sections.ts ----------
-export async function askSections(opts: {
+export function askSections(opts: {
   productType: ProductType;
   brainstorm: BrainstormContext | null;
   skip: boolean;
 }): Promise<SectionKey[]> {
   // TODO: full checkbox flow
   void opts;
-  return ['navigation', 'hero', 'features', 'pricing', 'faq', 'footer'];
+  return Promise.resolve(['navigation', 'hero', 'features', 'pricing', 'faq', 'footer']);
 }
 
 // ---------- regional.ts ----------
-export async function askRegional(opts: {
+export function askRegional(opts: {
   defaults: { regional: RegionalConfig };
   brainstorm: BrainstormContext | null;
   skip: boolean;
 }): Promise<RegionalConfig> {
   // TODO: full flow with detection feedback
   void opts;
-  return opts.defaults.regional;
+  return Promise.resolve(opts.defaults.regional);
 }
 
 // ---------- payment.ts ----------
-export async function askPayment(opts: {
+export function askPayment(opts: {
   regional: RegionalConfig;
   brainstorm: BrainstormContext | null;
   skip: boolean;
 }): Promise<PaymentConfig> {
   void opts;
-  return {
+  return Promise.resolve({
     enabled: false,
     provider: 'none',
     models: ['none'],
     generateWebhook: false,
     generateInvoice: false,
-  };
+  });
 }
 
 // ---------- auth-database.ts ----------
-export async function askAuthDatabase(opts: { skip: boolean }): Promise<{
+export function askAuthDatabase(opts: { skip: boolean }): Promise<{
   auth: AuthConfig;
   database: DatabaseConfig;
 }> {
   void opts;
-  return {
+  return Promise.resolve({
     auth: { enabled: false, provider: 'none', methods: [] },
     database: { provider: 'none' },
-  };
+  });
 }
 
 // ---------- cms.ts ----------
-export async function askCms(opts: {
+export function askCms(opts: {
   productType: ProductType;
   skip: boolean;
 }): Promise<CmsConfig> {
   void opts;
-  return { provider: 'hardcoded' };
+  return Promise.resolve({ provider: 'hardcoded' });
 }
 
 // ---------- email.ts ----------
-export async function askEmail(opts: {
+export function askEmail(opts: {
   regional: RegionalConfig;
   skip: boolean;
 }): Promise<EmailConfig> {
   void opts;
-  return {
+  return Promise.resolve({
     provider: 'none',
     templateEngine: 'none',
     formSystem: 'none',
-  };
+  });
 }
 
 // ---------- seo-legal.ts ----------
-export async function askSeoLegal(opts: {
+export function askSeoLegal(opts: {
   regional: RegionalConfig;
   skip: boolean;
 }): Promise<SeoConfig> {
   void opts;
-  return {
+  return Promise.resolve({
     package: 'full',
     dynamicOgImage: true,
     structuredData: true,
     legalPages: ['privacy', 'terms', 'cookies'],
     cookieBanner: true,
-  };
+  });
 }
 
 // ---------- deployment.ts ----------
-export async function askDeployment(opts: {
+export function askDeployment(opts: {
   regional: RegionalConfig;
   skip: boolean;
 }): Promise<DeploymentConfig> {
   void opts;
-  return {
+  return Promise.resolve({
     target: 'vercel',
     generateDockerfile: false,
     cicd: 'github-actions',
     generateEnvExample: true,
-  };
+  });
 }
 
 // ---------- stack.ts ----------
-export async function askStack(opts: {
+export function askStack(opts: {
   framework: Framework;
   skip: boolean;
 }): Promise<Omit<StackConfig, 'framework'>> {
   void opts;
-  return {
+  return Promise.resolve({
     typescript: true,
     typescriptStrict: true,
     css: 'tailwind-shadcn',
@@ -175,5 +175,5 @@ export async function askStack(opts: {
     analytics: 'none',
     errorTracking: 'none',
     testing: 'none',
-  };
+  });
 }
