@@ -106,7 +106,36 @@ npx @scuton/siteforge init --preset blog-mdx
 # Start from a brainstorm session
 # (First run /siteforge-brainstorm in Claude Code to produce .siteforge/brainstorm.json)
 npx @scuton/siteforge init --brainstorm
+
+# Non-interactive: accept every default (regional → preset → brainstorm)
+npx @scuton/siteforge init my-site --yes --preset saas-az
+
+# Change an existing project (run inside it)
+npx @scuton/siteforge upgrade
 ```
+
+### `init` options
+
+| Option | Effect |
+|--------|--------|
+| `[project-name]` | Output directory (lowercase letters, digits, hyphens). Prompted if omitted; `my-site` with `--yes`. |
+| `-p, --preset <name>` | Start from a preset: `saas-az`, `saas-global`, `portfolio-minimal`, `blog-mdx`, `landing-basic`. An unknown name is an error. |
+| `-b, --brainstorm` | Require `.siteforge/brainstorm.json` and fail if it is missing or invalid. Without the flag the file is still used when present (an invalid file is skipped with a warning). |
+| `-y, --yes` | Skip every prompt and use the resolved defaults; the summary is still printed. |
+
+`init` never overwrites an existing siteforge project. Use `siteforge upgrade` inside it instead.
+
+### How defaults are chosen
+
+Every question is pre-filled from four layers. Later layers win:
+
+```
+regional defaults (timezone)  <  --preset  <  brainstorm suggestedDefaults  <  your answers
+```
+
+Defaults also follow your earlier answers. Picking `blog` as the product type pre-selects MDX and a blog-preview section. Switching the region to Turkey suggests Iyzico and the KVKK page. Declining payments drops the refund policy. In the design phase, the component, button, background, shadow and radius defaults follow the style you pick, so pressing Enter never produces a combination the coherence resolver would have to override.
+
+Prompts only offer values the CLAUDE.md generator can render. Styling is Tailwind-only because every design token is a Tailwind class. Validation is Zod-only, i18n uses next-intl, and frameworks other than Next.js are marked experimental because the brief is Next.js-centric.
 
 ## The 14-phase setup
 
@@ -119,7 +148,7 @@ Siteforge walks you through every decision a professional site needs:
 | **2** | Framework (Next.js, Astro, Vite+React, static HTML) |
 | **3** | **Design Language** — the most critical phase: style, mood, density, radius, shadows, background, typography, components, buttons, icons, hero layout |
 | **4** | Sections (Hero, Features, Pricing, FAQ, Footer…) |
-| **5** | Region, currency, languages, i18n library |
+| **5** | Region, currency, languages (next-intl is set automatically for more than one language) |
 | **6** | Payment provider & model (Paddle, Stripe, Iyzico, Lemon Squeezy, PayTR…) |
 | **7** | Auth & database |
 | **8** | CMS (MDX, Sanity, Notion, Strapi…) |
@@ -141,7 +170,7 @@ Siteforge detects your region from system timezone and pre-fills sensible defaul
 | 🇪🇺 European Union | Stripe | EUR | en | Resend | Vercel |
 | 🌍 Global | Paddle | USD | en | Resend | Vercel |
 
-You can override any default during setup.
+Legal-page defaults follow the region: KVKK for Turkey and GDPR for the EU. A refund policy is added when you take payments. You can override any default during setup.
 
 ## Brainstorm mode
 
@@ -151,34 +180,33 @@ For fuzzy ideas, use the Claude Code slash command first:
 /siteforge-brainstorm
 ```
 
-It interviews you about your idea, fetches competitor sites with `web_fetch`, analyzes their design and tone, suggests differentiation strategies, and writes `.siteforge/brainstorm.json`. When you then run `npx siteforge init`, every question comes pre-filled with brainstorm-driven defaults.
+It interviews you about your idea, fetches competitor sites with `web_fetch`, analyzes their design and tone, suggests differentiation strategies, and writes `.siteforge/brainstorm.json`. When you then run `npx siteforge init` in the same directory, every question comes pre-filled with brainstorm-driven defaults. The file is validated against [`schemas/brainstorm.json`](schemas/brainstorm.json); an invalid file is reported field by field.
 
 ## What siteforge generates
+
+Siteforge writes the brief, not the site:
 
 ```
 my-site/
 ├── CLAUDE.md                # Rich brief with design tokens + build instructions
-├── .siteforge.json          # Your configuration, for future `siteforge upgrade`
-├── .siteforge/
-│   ├── brainstorm.md        # (if brainstorm was used)
-│   └── brainstorm.json
-├── package.json             # Dependencies for the chosen framework
-├── tsconfig.json
-├── tailwind.config.ts
-├── next.config.ts
-├── app/
-│   ├── layout.tsx           # Font + theme provider
-│   ├── page.tsx             # Section imports (stubs)
-│   └── globals.css          # CSS variables (your color tokens)
-├── components/
-│   ├── sections/            # Hero.tsx, Features.tsx... (empty, Claude Code fills)
-│   └── ui/                  # shadcn/ui primitives if chosen
-└── messages/                # i18n files (if chosen)
-    ├── en.json
-    └── ...
+├── .siteforge.json          # Your configuration, read by `siteforge upgrade`
+└── .siteforge/              # (only if a brainstorm was used, copied for /siteforge)
+    ├── brainstorm.json
+    └── brainstorm.md
 ```
 
-After setup, you run `claude` in the project directory and Claude Code reads `CLAUDE.md` to build each section.
+After setup, you run `claude` in the project directory and Claude Code reads `CLAUDE.md` to build the project: `package.json`, `app/`, `components/sections/`, `messages/` and so on, section by section.
+
+## Changing a project: `siteforge upgrade`
+
+Run `siteforge upgrade` inside a project. It validates `.siteforge.json` and offers:
+
+- **Add or remove sections**
+- **Enable, disable or change a feature**: payment, auth & database, CMS, email & forms, SEO & legal, deployment, region & i18n, stack details
+- **Update design tokens**, which re-runs the Design Language phase with your current choices as defaults
+- **Regenerate CLAUDE.md only**
+
+Each option reuses the same questions as `init`, pre-filled with the project's current values. Siteforge then rewrites `.siteforge.json` and regenerates `CLAUDE.md`. If `CLAUDE.md` was edited by hand, the old version is saved as `CLAUDE.md.bak` first.
 
 ## Development
 
@@ -187,13 +215,16 @@ git clone git@github.com:scuton-technology/siteforge.git
 cd siteforge
 pnpm install
 pnpm dev           # watch mode
+pnpm typecheck     # tsc --noEmit (src + tests)
+pnpm lint          # ESLint (typescript-eslint, type-aware)
+pnpm test          # Vitest, single run (pnpm test:watch for watch mode)
 pnpm build         # production build
 node dist/cli.js init   # test locally
 ```
 
 ## Status & Roadmap
 
-**Current:** v0.1.0-alpha — pre-release, build from source. The CLAUDE.md generator is production-tested (see [Does it actually work?](#does-it-actually-work)) and produces rich briefs that Claude Code can turn into complete Next.js 15 projects.
+**Current:** v0.1.x — pre-release, build from source. The CLAUDE.md generator is production-tested (see [Does it actually work?](#does-it-actually-work)) and produces rich briefs that Claude Code can turn into complete Next.js 15 projects.
 
 ### v0.1.0 — MVP (in progress)
 
@@ -205,7 +236,9 @@ node dist/cli.js init   # test locally
 - [x] JSON Schema for brainstorm.json
 - [x] `/siteforge-brainstorm` Claude Code slash command
 - [x] End-to-end test: 35-file Next.js project generated from brief
-- [ ] Expand 11 stub question modules to full interactive flow
+- [x] Every question phase fully interactive, with `--yes`, presets and brainstorm defaults
+- [x] Validation of `.siteforge.json` and `brainstorm.json`
+- [x] Test suite (Vitest) and lint (ESLint + typescript-eslint)
 - [ ] Minimal Next.js scaffold generator (optional — CLAUDE.md already sufficient)
 - [ ] npm publish
 
@@ -214,7 +247,7 @@ node dist/cli.js init   # test locally
 - [ ] Astro generator
 - [ ] Vite + React generator
 - [ ] Static HTML generator
-- [ ] `siteforge upgrade` command
+- [x] `siteforge upgrade` command
 
 ### v0.3.0 — Ecosystem
 
@@ -226,7 +259,7 @@ node dist/cli.js init   # test locally
 
 This is early — issues, PRs, and discussion very welcome. Good first contributions:
 
-- Expand one of the stub question modules in `src/questions/_stubs.ts`
+- Teach the CLAUDE.md generator a new option (for example a payment provider's integration notes), then offer it in its phase in `src/questions/`
 - Add a new preset in `src/utils/presets.ts`
 - Improve a design style's coherence rules in `src/generators/coherence.ts`
 
