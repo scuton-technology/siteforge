@@ -529,3 +529,28 @@ export interface BrainstormContext {
   suggestedDefaults?: BrainstormSuggestedDefaults;
   contentHints: ContentHints;
 }
+
+// ============================================================================
+// Defaults layers (presets, brainstorm suggestions)
+// ============================================================================
+
+/**
+ * A partial config used as one layer of the defaults cascade
+ * (regional defaults < preset < brainstorm < user input).
+ * Every slice is optional and partial; layers must not contain
+ * `undefined` values so they can be spread over each other.
+ */
+export interface DefaultsLayer {
+  productType?: ProductType;
+  regional?: Partial<RegionalConfig>;
+  payment?: Partial<PaymentConfig>;
+  auth?: Partial<AuthConfig>;
+  database?: Partial<DatabaseConfig>;
+  cms?: Partial<CmsConfig>;
+  email?: Partial<EmailConfig>;
+  seo?: Partial<SeoConfig>;
+  deployment?: Partial<DeploymentConfig>;
+  design?: Partial<DesignConfig>;
+  sections?: SectionKey[];
+  stack?: Partial<StackConfig>;
+}

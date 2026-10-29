@@ -25,12 +25,13 @@ import { detectRegionalDefaults } from '../utils/regional-defaults.js';
 import type {
   SiteforgeConfig,
   BrainstormContext,
+  DefaultsLayer,
 } from '../types/config.js';
 
 export interface QuestionFlowOptions {
   projectName?: string;
   brainstorm: BrainstormContext | null;
-  presetDefaults: Partial<SiteforgeConfig> | null;
+  presetDefaults: DefaultsLayer | null;
   skipPrompts: boolean;
 }
 
@@ -44,11 +45,9 @@ export async function runQuestionFlow(
 
   // Merge precedence (later wins):
   // regional defaults < preset < brainstorm < user input
-  const baseDefaults = {
-    ...regionalDefaults,
-    ...presetDefaults,
-    // brainstorm.suggestedDefaults are applied per-phase below
-  };
+  // Bridge until the phases consume questions/defaults.ts
+  void presetDefaults;
+  const baseDefaults = {};
 
   // Phase 0 was the brainstorm slash command (already happened if brainstorm != null)
 

@@ -238,8 +238,11 @@ export const COHERENCE_KEYS: readonly CoherenceKey[] = [
   'borderRadius',
 ];
 
+/** The sub-choices governed by the coherence rules */
+export type CoherentChoices = Pick<DesignConfig, CoherenceKey>;
+
 /** The fallback sub-choices for a style (always coherent with it) */
-export function getStyleDefaults(style: DesignStyle): Pick<DesignConfig, CoherenceKey> {
+export function getStyleDefaults(style: DesignStyle): CoherentChoices {
   return { ...STYLE_RULES[style].defaults };
 }
 
@@ -247,7 +250,7 @@ export function getStyleDefaults(style: DesignStyle): Pick<DesignConfig, Coheren
 export function isCompatible<K extends CoherenceKey>(
   style: DesignStyle,
   key: K,
-  value: DesignConfig[K]
+  value: CoherentChoices[K]
 ): boolean {
   const allowed: readonly string[] = STYLE_RULES[style][key];
   return allowed.includes(value);

@@ -43,7 +43,7 @@ export async function runInit(options: InitOptions): Promise<void> {
   }
 
   // 2. Load preset if specified
-  const presetDefaults = options.preset ? await loadPreset(options.preset) : null;
+  const presetDefaults = options.preset ? loadPreset(options.preset) : null;
   if (presetDefaults) {
     console.log(chalk.green('✓'), chalk.dim(`Preset loaded: ${options.preset}\n`));
   }
