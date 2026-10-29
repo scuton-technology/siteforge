@@ -16,7 +16,7 @@ import type {
   DeploymentTarget,
 } from '../types/config.js';
 
-interface RegionalDefaults {
+export interface RegionalDefaults {
   regional: RegionalConfig;
   suggestedPayment: PaymentProvider;
   suggestedEmail: EmailProvider;
@@ -40,9 +40,13 @@ const TIMEZONE_TO_REGION: Record<string, Region> = {
   'Europe/Amsterdam': 'EU',
 };
 
-function detectRegion(): Region {
+/**
+ * Maps an IANA timezone to a region. `timeZone` is injectable for tests;
+ * by default the system timezone from Intl is used.
+ */
+export function detectRegion(timeZone?: string): Region {
   try {
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timezone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     // Exact match first
     const exact = TIMEZONE_TO_REGION[timezone];
@@ -52,7 +56,7 @@ function detectRegion(): Region {
 
     // Prefix match for broad zones
     for (const [key, region] of Object.entries(TIMEZONE_TO_REGION)) {
-      if (timezone.startsWith(key)) {
+      if (key.endsWith('/') && timezone.startsWith(key)) {
         return region;
       }
     }
@@ -69,12 +73,17 @@ function detectRegion(): Region {
 }
 
 /**
- * Returns the full set of regional defaults for a detected region.
- * Each region gets defaults tuned to its ecosystem.
+ * Detects the region (from `timeZone` or the system) and returns its defaults.
  */
-export function detectRegionalDefaults(): RegionalDefaults {
-  const region = detectRegion();
+export function detectRegionalDefaults(timeZone?: string): RegionalDefaults {
+  return getRegionalDefaults(detectRegion(timeZone));
+}
 
+/**
+ * Returns the full set of regional defaults for a region.
+ * Each region gets defaults tuned to its ecosystem. Always a fresh object.
+ */
+export function getRegionalDefaults(region: Region): RegionalDefaults {
   switch (region) {
     case 'AZ':
       return {
@@ -125,7 +134,8 @@ export function detectRegionalDefaults(): RegionalDefaults {
           currency: 'EUR',
           languages: ['en'],
           defaultLanguage: 'en',
-          i18nLibrary: 'next-intl',
+          // Single language → no i18n library; adding languages in Phase 5 enables next-intl
+          i18nLibrary: 'none',
         },
         suggestedPayment: 'stripe',
         suggestedEmail: 'resend',
@@ -133,10 +143,10 @@ export function detectRegionalDefaults(): RegionalDefaults {
       };
 
     case 'global':
-    default:
+    case 'other':
       return {
         regional: {
-          region: 'global',
+          region,
           currency: 'USD',
           languages: ['en'],
           defaultLanguage: 'en',
