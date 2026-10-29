@@ -1,8 +1,10 @@
 /**
  * `siteforge init` command
  *
- * Orchestrates the entire question flow (Phase 1 → 14),
- * then hands off to the generator based on chosen framework.
+ * Orchestrates the entire question flow (Phase 1 → 13), then writes the
+ * project brief: `.siteforge.json` + `CLAUDE.md` (and a copy of the
+ * brainstorm files when one was used). Siteforge deliberately writes no
+ * site code — Claude Code builds the project from CLAUDE.md.
  */
 
 import chalk from 'chalk';
@@ -10,78 +12,76 @@ import ora from 'ora';
 import path from 'node:path';
 import fs from 'fs-extra';
 import { runQuestionFlow } from '../questions/index.js';
+import { validateProjectName } from '../questions/project-name.js';
 import { loadBrainstorm } from '../utils/brainstorm-loader.js';
-import { loadPreset } from '../utils/presets.js';
-import { generateClaudeMd } from '../generators/claude-md.js';
-import type { SiteforgeConfig } from '../types/config.js';
+import { listPresets, loadPreset } from '../utils/presets.js';
+import { isSiteforgeProject, writeClaudeMd, writeConfig } from '../utils/project-files.js';
+import type { BrainstormContext, DefaultsLayer, SiteforgeConfig } from '../types/config.js';
 
 export interface InitOptions {
   projectName?: string;
   preset?: string;
+  /** Require .siteforge/brainstorm.json (it is auto-detected either way) */
   brainstorm?: boolean;
   yes?: boolean;
-  install?: boolean;
-  git?: boolean;
+  /** Directory the project folder is created in (default: process.cwd()) */
+  cwd?: string;
+  /** IANA timezone for regional defaults (default: the system timezone) */
+  timeZone?: string;
 }
 
-export async function runInit(options: InitOptions): Promise<void> {
-  // 1. Load brainstorm context if available
-  const loaded = await loadBrainstorm();
-  if (loaded.status === 'invalid') {
-    console.warn(chalk.yellow('⚠'), `Ignoring invalid ${loaded.path}:`);
-    for (const error of loaded.errors) console.warn(chalk.dim(`  - ${error}`));
-  }
-  const brainstorm = loaded.status === 'loaded' ? loaded.brainstorm : null;
-  if (brainstorm) {
-    console.log(
-      chalk.green('✓'),
-      chalk.dim('Brainstorm context loaded from .siteforge/brainstorm.json')
-    );
-    console.log(
-      chalk.dim(`  Product: ${brainstorm.productName} (${brainstorm.productType})\n`)
-    );
+export interface InitResult {
+  projectDir: string;
+  config: SiteforgeConfig;
+}
+
+interface LoadedBrainstorm {
+  brainstorm: BrainstormContext;
+  path: string;
+}
+
+const BRAINSTORM_FILES = ['brainstorm.json', 'brainstorm.md'];
+
+export async function runInit(options: InitOptions): Promise<InitResult> {
+  const cwd = options.cwd ?? process.cwd();
+  const isTaken = (name: string): boolean => isSiteforgeProject(path.join(cwd, name));
+
+  // 1. Validate command-line input before asking a single question
+  const preset = resolvePreset(options.preset);
+  if (options.projectName !== undefined) {
+    assertProjectNameUsable(options.projectName, isTaken);
   }
 
-  // 2. Load preset if specified
-  const presetDefaults = options.preset ? loadPreset(options.preset) : null;
-  if (presetDefaults) {
-    console.log(chalk.green('✓'), chalk.dim(`Preset loaded: ${options.preset}\n`));
-  }
+  // 2. Load brainstorm context (required with --brainstorm, optional otherwise)
+  const loaded = await resolveBrainstorm(cwd, options.brainstorm ?? false);
 
-  // 3. Run the interactive question flow
-  // Brainstorm + preset + regional defaults merge into initial defaults
-  const config: SiteforgeConfig = await runQuestionFlow({
+  // 3. Run the question flow — regional < preset < brainstorm < user input
+  const config = await runQuestionFlow({
     projectName: options.projectName,
-    brainstorm,
-    presetDefaults,
+    brainstorm: loaded?.brainstorm ?? null,
+    preset,
     skipPrompts: options.yes ?? false,
+    timeZone: options.timeZone,
+    isProjectNameTaken: isTaken,
   });
 
-  // 4. Write output
-  const projectDir = path.resolve(process.cwd(), config.projectName);
+  // The default name used by --yes has not been checked yet
+  assertProjectNameUsable(config.projectName, isTaken);
 
-  const spinner = ora('Creating project structure...').start();
+  // 4. Write output
+  const projectDir = path.resolve(cwd, config.projectName);
+  const spinner = ora('Writing .siteforge.json...').start();
 
   try {
     await fs.ensureDir(projectDir);
+    await writeConfig(projectDir, config);
 
-    // Write .siteforge.json (config persistence)
-    await fs.writeJson(path.join(projectDir, '.siteforge.json'), config, {
-      spaces: 2,
-    });
-    spinner.text = 'Writing .siteforge.json...';
-
-    // Generate scaffold based on framework
-    // TODO: route to generators/nextjs, generators/astro, etc.
-    spinner.text = `Scaffolding ${config.stack.framework} project...`;
-    // await generateScaffold(config, projectDir);
-
-    // Generate CLAUDE.md (the most important file)
     spinner.text = 'Generating CLAUDE.md with design tokens...';
-    const claudeMd = generateClaudeMd(config);
-    // UTF-8 BOM ensures Windows PowerShell Get-Content renders non-ASCII correctly
-    const BOM = '\uFEFF';
-    await fs.writeFile(path.join(projectDir, 'CLAUDE.md'), BOM + claudeMd, 'utf-8');
+    await writeClaudeMd(projectDir, config);
+
+    if (loaded) {
+      await copyBrainstormFiles(path.dirname(loaded.path), path.join(projectDir, '.siteforge'));
+    }
 
     spinner.succeed('Project created successfully!');
   } catch (err) {
@@ -91,6 +91,69 @@ export async function runInit(options: InitOptions): Promise<void> {
 
   // 5. Print next steps
   printNextSteps(config);
+  return { projectDir, config };
+}
+
+function resolvePreset(name: string | undefined): DefaultsLayer | null {
+  if (name === undefined) return null;
+  const preset = loadPreset(name);
+  if (!preset) {
+    throw new Error(`Unknown preset "${name}". Available: ${listPresets().join(', ')}`);
+  }
+  console.log(chalk.green('✓'), chalk.dim(`Preset loaded: ${name}\n`));
+  return preset;
+}
+
+function assertProjectNameUsable(name: string, isTaken: (name: string) => boolean): void {
+  const valid = validateProjectName(name);
+  if (valid !== true) {
+    throw new Error(`Invalid project name "${name}": ${valid}`);
+  }
+  if (isTaken(name)) {
+    throw new Error(
+      `./${name} already contains a siteforge project. Run \`siteforge upgrade\` inside it instead.`
+    );
+  }
+}
+
+async function resolveBrainstorm(cwd: string, required: boolean): Promise<LoadedBrainstorm | null> {
+  const result = await loadBrainstorm(cwd);
+
+  if (result.status === 'missing') {
+    if (required) {
+      throw new Error(
+        `--brainstorm was given but ${result.path} does not exist. Run /siteforge-brainstorm in Claude Code first.`
+      );
+    }
+    return null;
+  }
+
+  if (result.status === 'invalid') {
+    const details = result.errors.map((e) => `  - ${e}`).join('\n');
+    if (required) {
+      throw new Error(`Invalid ${result.path}:\n${details}`);
+    }
+    console.warn(chalk.yellow('⚠'), `Ignoring invalid ${result.path}:\n${chalk.dim(details)}\n`);
+    return null;
+  }
+
+  console.log(chalk.green('✓'), chalk.dim(`Brainstorm context loaded from ${result.path}`));
+  console.log(
+    chalk.dim(`  Product: ${result.brainstorm.productName} (${result.brainstorm.productType})\n`)
+  );
+  return { brainstorm: result.brainstorm, path: result.path };
+}
+
+/** Copies brainstorm.json/.md next to CLAUDE.md so /siteforge in Claude Code finds them */
+async function copyBrainstormFiles(sourceDir: string, targetDir: string): Promise<void> {
+  if (path.resolve(sourceDir) === path.resolve(targetDir)) return;
+  await fs.ensureDir(targetDir);
+  for (const file of BRAINSTORM_FILES) {
+    const source = path.join(sourceDir, file);
+    if (await fs.pathExists(source)) {
+      await fs.copy(source, path.join(targetDir, file));
+    }
+  }
 }
 
 function printNextSteps(config: SiteforgeConfig): void {

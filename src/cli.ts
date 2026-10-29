@@ -8,10 +8,16 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import gradient from 'gradient-string';
-import { runInit, type InitOptions } from './commands/init.js';
+import { runInit } from './commands/init.js';
 import { runUpgrade } from './commands/upgrade.js';
+import { listPresets } from './utils/presets.js';
+import { SITEFORGE_VERSION as VERSION } from './version.js';
 
-const VERSION = '0.1.1';
+interface InitCliOptions {
+  preset?: string;
+  brainstorm?: boolean;
+  yes?: boolean;
+}
 
 const BANNER = `
   ███████╗██╗████████╗███████╗███████╗ ██████╗ ██████╗  ██████╗ ███████╗
@@ -41,12 +47,13 @@ program
   .command('init')
   .argument('[project-name]', 'Project directory name')
   .description('Create a new site project with interactive prompts')
-  .option('-p, --preset <preset>', 'Use a preset (saas-az, saas-global, portfolio-minimal, blog-mdx, landing-basic)')
-  .option('-b, --brainstorm', 'Load from .siteforge/brainstorm.json if exists')
-  .option('-y, --yes', 'Skip prompts, use defaults or brainstorm data')
-  .option('--no-install', 'Skip dependency installation')
-  .option('--no-git', 'Skip git initialization')
-  .action(async (projectName: string | undefined, options: Omit<InitOptions, 'projectName'>) => {
+  .option('-p, --preset <preset>', `Use a preset (${listPresets().join(', ')})`)
+  .option(
+    '-b, --brainstorm',
+    'Require .siteforge/brainstorm.json (it is used automatically when present)'
+  )
+  .option('-y, --yes', 'Skip prompts: use regional, preset and brainstorm defaults')
+  .action(async (projectName: string | undefined, options: InitCliOptions) => {
     showBanner();
     await runInit({ projectName, ...options });
   });

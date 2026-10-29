@@ -3,10 +3,20 @@
  *
  * The most critical phase. Every choice here becomes a design token
  * in the generated CLAUDE.md, which directly shapes what Claude Code builds.
+ *
+ * Defaults come from preset/brainstorm hints (see defaults.ts). Once the
+ * user picks a style, the defaults of the coherence-governed sub-choices
+ * (component, button, background, shadow, radius) follow that style, so
+ * pressing Enter never produces a conflicting combination.
  */
 
 import { select, checkbox, input } from '@inquirer/prompts';
 import chalk from 'chalk';
+import { resolveCoherence } from '../generators/coherence.js';
+import { triadicColors } from '../generators/palette.js';
+import { HEX_COLOR_PATTERN } from '../utils/config-schema.js';
+import { buildDesignDefaults, iconLibraryFor, sortMoods } from './defaults.js';
+import { printWarning } from './ui.js';
 import type {
   DesignConfig,
   DesignStyle,
@@ -25,21 +35,37 @@ import type {
   ImageStyle,
   AnimationLevel,
   HeroLayout,
-  BrainstormContext,
-  SiteforgeConfig,
 } from '../types/config.js';
 
 export interface DesignQuestionOptions {
-  brainstorm: BrainstormContext | null;
-  defaults: Partial<SiteforgeConfig>;
+  /** Design hints from preset/brainstorm, or a full design when upgrading */
+  defaults: Partial<DesignConfig>;
   skip: boolean;
 }
 
-export async function askDesign(
-  options: DesignQuestionOptions
-): Promise<DesignConfig> {
-  // TODO: use options.brainstorm/defaults to pre-fill prompts
-  void options;
+const MAX_MOODS = 3;
+
+const MOOD_CHOICES: Array<{ name: string; value: Mood }> = [
+  { name: 'Professional', value: 'professional' },
+  { name: 'Trustworthy', value: 'trustworthy' },
+  { name: 'Modern', value: 'modern' },
+  { name: 'Playful', value: 'playful' },
+  { name: 'Luxurious', value: 'luxurious' },
+  { name: 'Technical', value: 'technical' },
+  { name: 'Energetic', value: 'energetic' },
+  { name: 'Warm', value: 'warm' },
+  { name: 'Nostalgic', value: 'nostalgic' },
+  { name: 'Bold', value: 'bold' },
+  { name: 'Calm', value: 'calm' },
+  { name: 'Mysterious', value: 'mysterious' },
+];
+
+const validateHex = (value: string): true | string =>
+  HEX_COLOR_PATTERN.test(value) || 'Enter a valid hex color like #6366f1';
+
+export async function askDesign(options: DesignQuestionOptions): Promise<DesignConfig> {
+  if (options.skip) return buildDesignDefaults(options.defaults);
+
   console.log('\n' + chalk.bold.magenta('🎨  Phase 3 — Design Language'));
   console.log(
     chalk.dim(
@@ -61,14 +87,17 @@ export async function askDesign(
       { name: 'Corporate Classic  — Professional, safe, banking', value: 'corporate' },
       { name: 'Playful            — Duolingo-style illustrated', value: 'playful' },
       { name: 'Luxury / Premium   — Golden ratio, serif, contrast', value: 'luxury' },
-      { name: 'Custom             — Describe in your own words', value: 'custom' },
+      { name: 'Custom             — No style rules, any combination', value: 'custom' },
     ],
-    default: 'minimalist-modern',
+    default: options.defaults.style ?? buildDesignDefaults({}).style,
   });
+
+  // From here on, defaults follow the chosen style
+  const d = buildDesignDefaults({ ...options.defaults, style });
 
   const referenceInput = await input({
     message: 'Reference sites (comma-separated URLs, optional):',
-    default: '',
+    default: d.referenceSites.join(', '),
   });
   const referenceSites = referenceInput
     .split(',')
@@ -76,24 +105,11 @@ export async function askDesign(
     .filter(Boolean);
 
   const mood = await checkbox<Mood>({
-    message: 'Mood (pick up to 3):',
-    choices: [
-      { name: 'Professional', value: 'professional' },
-      { name: 'Trustworthy', value: 'trustworthy' },
-      { name: 'Modern', value: 'modern' },
-      { name: 'Playful', value: 'playful' },
-      { name: 'Luxurious', value: 'luxurious' },
-      { name: 'Technical', value: 'technical' },
-      { name: 'Energetic', value: 'energetic' },
-      { name: 'Warm', value: 'warm' },
-      { name: 'Nostalgic', value: 'nostalgic' },
-      { name: 'Bold', value: 'bold' },
-      { name: 'Calm', value: 'calm' },
-      { name: 'Mysterious', value: 'mysterious' },
-    ],
+    message: `Mood (pick up to ${MAX_MOODS}):`,
+    choices: MOOD_CHOICES.map((c) => ({ ...c, checked: d.mood.includes(c.value) })),
     required: true,
     validate: (choices) =>
-      choices.length <= 3 || 'Pick at most 3 moods',
+      choices.length <= MAX_MOODS || `Pick at most ${MAX_MOODS} moods`,
   });
 
   const layoutDensity = await select<LayoutDensity>({
@@ -103,7 +119,7 @@ export async function askDesign(
       { name: 'Balanced   (py-16, gap-8)', value: 'balanced' },
       { name: 'Dense      (py-8, gap-4)', value: 'dense' },
     ],
-    default: 'spacious',
+    default: d.layoutDensity,
   });
 
   const borderRadius = await select<BorderRadiusStyle>({
@@ -114,7 +130,7 @@ export async function askDesign(
       { name: 'Rounded    rounded-xl', value: 'rounded' },
       { name: 'Pill       rounded-full', value: 'pill' },
     ],
-    default: 'rounded',
+    default: d.borderRadius,
   });
 
   const shadow = await select<ShadowStyle>({
@@ -126,7 +142,7 @@ export async function askDesign(
       { name: 'Neon/Glow  colored glow effect', value: 'neon' },
       { name: 'Layered    multi-layer depth', value: 'layered' },
     ],
-    default: 'soft',
+    default: d.shadow,
   });
 
   const background = await select<BackgroundStyle>({
@@ -139,16 +155,16 @@ export async function askDesign(
       { name: 'Grid / Dots      pattern background', value: 'grid' },
       { name: 'Noise texture    film grain', value: 'noise' },
     ],
-    default: 'solid',
+    default: d.background,
   });
 
   const primaryColor = await input({
     message: 'Primary color (hex):',
-    default: '#6366f1',
-    validate: (v) =>
-      /^#[0-9a-fA-F]{6}$/.test(v) || 'Enter a valid hex color like #6366f1',
+    default: d.primaryColor,
+    validate: validateHex,
   });
 
+  // 'from-brand-image' is not offered: the generator has no palette for it
   const paletteMode = await select<PaletteMode>({
     message: 'Color palette mode:',
     choices: [
@@ -157,8 +173,17 @@ export async function askDesign(
       { name: 'Triadic         3-color harmony', value: 'triadic' },
       { name: 'Monochromatic   shades of one color', value: 'monochromatic' },
     ],
-    default: 'single-accent',
+    default: d.paletteMode,
   });
+
+  const secondaryColor =
+    paletteMode === 'dual-tone'
+      ? await input({
+          message: 'Secondary color (hex):',
+          default: options.defaults.secondaryColor ?? triadicColors(primaryColor)[0],
+          validate: validateHex,
+        })
+      : undefined;
 
   const theme = await select<ThemeMode>({
     message: 'Theme mode:',
@@ -168,9 +193,10 @@ export async function askDesign(
       { name: 'Both (with toggle)', value: 'both' },
       { name: 'System (OS preference)', value: 'system' },
     ],
-    default: 'system',
+    default: d.theme,
   });
 
+  // 'custom' is not offered: the generator has no font setup for it
   const typography = await select<TypographyStyle>({
     message: 'Typography style:',
     choices: [
@@ -182,7 +208,7 @@ export async function askDesign(
       { name: 'Mono / Tech       JetBrains, Geist Mono', value: 'mono' },
       { name: 'Mixed             serif heading + sans body', value: 'mixed' },
     ],
-    default: 'modern-sans',
+    default: d.typography,
   });
 
   const typeScale = await select<TypeScale>({
@@ -192,7 +218,7 @@ export async function askDesign(
       { name: 'Balanced   classic 1.25 ratio', value: 'balanced' },
       { name: 'Dramatic   large headings (editorial)', value: 'dramatic' },
     ],
-    default: 'balanced',
+    default: d.typeScale,
   });
 
   const componentStyle = await select<ComponentStyle>({
@@ -205,7 +231,7 @@ export async function askDesign(
       { name: 'Gradient       gradient fills', value: 'gradient' },
       { name: 'Raised         prominent shadow, 3D feel', value: 'raised' },
     ],
-    default: 'flat',
+    default: d.componentStyle,
   });
 
   const buttonStyle = await select<ButtonStyle>({
@@ -218,19 +244,19 @@ export async function askDesign(
       { name: 'Glass / blur', value: 'glass' },
       { name: 'Neo-brutalist (offset shadow)', value: 'neo-brutalist' },
     ],
-    default: 'solid-rounded',
+    default: d.buttonStyle,
   });
 
   const iconStyle = await select<IconStyle>({
     message: 'Icon style:',
     choices: [
-      { name: 'Outline     stroke-based (Lucide, Heroicons)', value: 'outline' },
-      { name: 'Solid       filled shapes', value: 'solid' },
+      { name: 'Outline     stroke-based (Lucide)', value: 'outline' },
+      { name: 'Solid       filled shapes (Heroicons)', value: 'solid' },
       { name: 'Duotone     two-tone (Phosphor)', value: 'duotone' },
-      { name: 'Hand-drawn  sloppy, organic', value: 'hand-drawn' },
-      { name: '3D          isometric / 3D set', value: '3d' },
+      { name: 'Hand-drawn  sloppy, organic (Iconoir)', value: 'hand-drawn' },
+      { name: '3D          isometric / 3D image set', value: '3d' },
     ],
-    default: 'outline',
+    default: d.iconStyle,
   });
 
   const imageStyle = await select<ImageStyle>({
@@ -243,7 +269,7 @@ export async function askDesign(
       { name: 'Screenshots       product mockups', value: 'screenshots' },
       { name: 'None              typography + color only', value: 'none' },
     ],
-    default: 'screenshots',
+    default: d.imageStyle,
   });
 
   const animation = await select<AnimationLevel>({
@@ -253,9 +279,9 @@ export async function askDesign(
       { name: 'Subtle    hover + fade only', value: 'subtle' },
       { name: 'Medium    scroll reveals (Framer Motion)', value: 'medium' },
       { name: 'Heavy     parallax, full motion (GSAP)', value: 'heavy' },
-      { name: 'Showcase  Awwwards-level (WebGL, scroll-driven)', value: 'showcase' },
+      { name: 'Showcase  Awwwards-level (SVG + Canvas 2D, scroll-driven)', value: 'showcase' },
     ],
-    default: 'medium',
+    default: d.animation,
   });
 
   const heroLayout = await select<HeroLayout>({
@@ -265,22 +291,23 @@ export async function askDesign(
       { name: 'Split                 text left, visual right', value: 'split' },
       { name: 'Fullscreen video      video background', value: 'fullscreen-video' },
       { name: 'Animated gradient     animated bg', value: 'animated-gradient' },
-      { name: '3D hero               Spline/Three.js object', value: '3d' },
+      { name: '3D hero               animated SVG + Canvas 2D (no R3F)', value: '3d' },
       { name: 'Asymmetric            editorial layout', value: 'asymmetric' },
       { name: 'Terminal / code       code block hero (dev tool)', value: 'terminal' },
     ],
-    default: 'centered',
+    default: d.heroLayout,
   });
 
-  return {
+  const design: DesignConfig = {
     style,
     referenceSites,
-    mood,
+    mood: sortMoods(mood),
     layoutDensity,
     borderRadius,
     shadow,
     background,
     primaryColor,
+    ...(secondaryColor ? { secondaryColor } : {}),
     paletteMode,
     theme,
     typography,
@@ -288,9 +315,16 @@ export async function askDesign(
     componentStyle,
     buttonStyle,
     iconStyle,
-    iconLibrary: 'lucide',
+    iconLibrary: iconLibraryFor(iconStyle),
     imageStyle,
     animation,
     heroLayout,
   };
+
+  // Tell the user now, not only in CLAUDE.md, when picks contradict the style
+  for (const warning of resolveCoherence(design).warnings) {
+    printWarning(`${warning} (applied in CLAUDE.md)`);
+  }
+
+  return design;
 }

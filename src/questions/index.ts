@@ -1,10 +1,13 @@
 /**
  * Question Flow Orchestrator
  *
- * Runs all 13 phases of siteforge's interactive setup in sequence.
+ * Runs all phases of siteforge's interactive setup in sequence
+ * (Phase 0, the brainstorm, happens earlier in Claude Code).
  * Each phase is in its own file for clarity and easier testing.
  *
- * Defaults cascade: regional-defaults → preset → brainstorm → user choice
+ * Defaults cascade: regional defaults → preset → brainstorm → user choice
+ * (see defaults.ts). Defaults are re-resolved after the answers later
+ * phases depend on: product type, region and payment.
  */
 
 import { askProjectName } from './project-name.js';
@@ -21,7 +24,9 @@ import { askSeoLegal } from './seo-legal.js';
 import { askDeployment } from './deployment.js';
 import { askStack } from './stack.js';
 import { confirmSummary } from './summary.js';
-import { detectRegionalDefaults } from '../utils/regional-defaults.js';
+import { resolveDefaults, type DefaultsInput } from './defaults.js';
+import { detectRegion } from '../utils/regional-defaults.js';
+import { SITEFORGE_VERSION } from '../version.js';
 import type {
   SiteforgeConfig,
   BrainstormContext,
@@ -31,86 +36,91 @@ import type {
 export interface QuestionFlowOptions {
   projectName?: string;
   brainstorm: BrainstormContext | null;
-  presetDefaults: DefaultsLayer | null;
+  preset: DefaultsLayer | null;
+  /** --yes: every phase returns its resolved defaults without prompting */
   skipPrompts: boolean;
+  /** IANA timezone for regional defaults (default: the system timezone) */
+  timeZone?: string;
+  /** True when a siteforge project already exists under that name */
+  isProjectNameTaken?: (name: string) => boolean;
+  /** Timestamp for createdAt (injectable for deterministic tests) */
+  now?: Date;
 }
 
 export async function runQuestionFlow(
   options: QuestionFlowOptions
 ): Promise<SiteforgeConfig> {
-  const { brainstorm, presetDefaults, skipPrompts } = options;
-
-  // Detect regional defaults from system locale/timezone
-  const regionalDefaults = detectRegionalDefaults();
-
-  // Merge precedence (later wins):
-  // regional defaults < preset < brainstorm < user input
-  // Bridge until the phases consume questions/defaults.ts
-  void presetDefaults;
-  const baseDefaults = {};
-
-  // Phase 0 was the brainstorm slash command (already happened if brainstorm != null)
+  const { brainstorm, preset, skipPrompts: skip } = options;
+  const layers: DefaultsInput = {
+    detectedRegion: detectRegion(options.timeZone),
+    preset,
+    brainstorm,
+  };
 
   // Phase 1: Project name + product type
-  const projectName = await askProjectName(options.projectName);
-  const productType = await askProductType({
-    default: brainstorm?.productType,
-    skip: skipPrompts,
+  const projectName = await askProjectName({
+    name: options.projectName,
+    skip,
+    isTaken: options.isProjectNameTaken,
   });
+  const productType = await askProductType({
+    defaults: resolveDefaults(layers).productType,
+    skip,
+  });
+  let defaults = resolveDefaults({ ...layers, answers: { productType } });
 
   // Phase 2: Framework
-  const framework = await askFramework({ skip: skipPrompts });
+  const framework = await askFramework({ defaults: defaults.framework, skip });
 
   // Phase 3: Design Language (the most important phase)
-  const design = await askDesign({
-    brainstorm,
-    defaults: baseDefaults,
-    skip: skipPrompts,
-  });
+  const design = await askDesign({ defaults: defaults.design, skip });
 
   // Phase 4: Sections
   const sections = await askSections({
-    productType,
-    brainstorm,
-    skip: skipPrompts,
+    defaults: defaults.sections,
+    sectionNames: brainstorm?.contentHints.sectionNames,
+    skip,
   });
 
   // Phase 5: Regional & i18n
-  const regional = await askRegional({
-    defaults: regionalDefaults,
-    brainstorm,
-    skip: skipPrompts,
-  });
+  const regional = await askRegional({ defaults: defaults.regional, skip });
+  defaults = resolveDefaults({ ...layers, answers: { productType, regional } });
 
   // Phase 6: Payment
   const payment = await askPayment({
-    regional,
-    brainstorm,
-    skip: skipPrompts,
+    defaults: defaults.payment,
+    suggestedProvider: defaults.suggestions.payment,
+    region: regional.region,
+    productType,
+    skip,
   });
+  defaults = resolveDefaults({ ...layers, answers: { productType, regional, payment } });
 
   // Phase 7: Auth & Database
-  const { auth, database } = await askAuthDatabase({ skip: skipPrompts });
+  const { auth, database } = await askAuthDatabase({
+    defaults: { auth: defaults.auth, database: defaults.database },
+    skip,
+  });
 
   // Phase 8: CMS
-  const cms = await askCms({ productType, skip: skipPrompts });
+  const cms = await askCms({ defaults: defaults.cms, skip });
 
   // Phase 9: Email
-  const email = await askEmail({ regional, skip: skipPrompts });
+  const email = await askEmail({ defaults: defaults.email, skip });
 
   // Phase 10: SEO & Legal
-  const seo = await askSeoLegal({ regional, skip: skipPrompts });
+  const seo = await askSeoLegal({ defaults: defaults.seo, skip });
 
   // Phase 11: Deployment
-  const deployment = await askDeployment({ regional, skip: skipPrompts });
+  const deployment = await askDeployment({ defaults: defaults.deployment, skip });
 
   // Phase 12: Stack details
-  const stack = await askStack({ framework, skip: skipPrompts });
+  const stack = await askStack({ defaults: defaults.stack, framework, skip });
 
   // Phase 13: Summary & confirmation
   const config: SiteforgeConfig = {
-    version: '0.1.0',
-    createdAt: new Date().toISOString(),
+    version: SITEFORGE_VERSION,
+    createdAt: (options.now ?? new Date()).toISOString(),
     projectName,
     productType,
     regional,
@@ -124,10 +134,10 @@ export async function runQuestionFlow(
     design,
     sections,
     stack: { ...stack, framework },
-    brainstorm: brainstorm ?? undefined,
+    ...(brainstorm ? { brainstorm } : {}),
   };
 
-  const confirmed = await confirmSummary(config);
+  const confirmed = await confirmSummary(config, { skip });
   if (!confirmed) {
     throw new Error('Setup cancelled by user');
   }

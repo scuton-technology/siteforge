@@ -1,15 +1,23 @@
 /**
- * Phase 14 — Summary & Confirmation
+ * Phase 13 — Summary & Confirmation
  *
- * Shows the full config to the user in a readable format,
- * asks for final confirmation before scaffolding.
+ * Shows the full config to the user in a readable format and asks for
+ * final confirmation before writing files. With `skip` (--yes) the
+ * summary is still printed but confirmation is implied.
  */
 
 import { confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import type { SiteforgeConfig } from '../types/config.js';
 
-export async function confirmSummary(config: SiteforgeConfig): Promise<boolean> {
+export interface SummaryOptions {
+  skip: boolean;
+}
+
+export async function confirmSummary(
+  config: SiteforgeConfig,
+  options: SummaryOptions
+): Promise<boolean> {
   console.log('\n' + chalk.bold.cyan('━'.repeat(50)));
   console.log(chalk.bold.cyan('  SITEFORGE — PROJECT SUMMARY'));
   console.log(chalk.bold.cyan('━'.repeat(50)));
@@ -18,7 +26,12 @@ export async function confirmSummary(config: SiteforgeConfig): Promise<boolean> 
     { key: 'Name', value: config.projectName },
     { key: 'Type', value: config.productType },
     { key: 'Framework', value: config.stack.framework },
-    { key: 'TypeScript', value: config.stack.typescript ? 'Yes (strict)' : 'No' },
+    {
+      key: 'TypeScript',
+      value: config.stack.typescript
+        ? `Yes${config.stack.typescriptStrict ? ' (strict)' : ''}`
+        : 'No',
+    },
     { divider: true },
     { key: 'Region', value: config.regional.region },
     { key: 'Currency', value: config.regional.currency },
@@ -62,6 +75,8 @@ export async function confirmSummary(config: SiteforgeConfig): Promise<boolean> 
   }
 
   console.log(chalk.bold.cyan('━'.repeat(50)) + '\n');
+
+  if (options.skip) return true;
 
   return confirm({
     message: 'Proceed with this configuration?',

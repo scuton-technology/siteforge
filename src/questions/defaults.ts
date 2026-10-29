@@ -21,6 +21,7 @@ import {
 } from '../generators/coherence.js';
 import { getRegionalDefaults } from '../utils/regional-defaults.js';
 import {
+  MOODS,
   SECTION_KEYS,
   type AuthConfig,
   type BrainstormContext,
@@ -37,6 +38,7 @@ import {
   type IconLibrary,
   type IconStyle,
   type LegalPage,
+  type Mood,
   type PaymentConfig,
   type PaymentModel,
   type PaymentProvider,
@@ -179,6 +181,11 @@ export function i18nLibraryFor(languages: readonly string[]): I18nLibrary {
   return languages.length > 1 ? 'next-intl' : 'none';
 }
 
+/** The stored icon library that matches the icon style the generator renders */
+export function iconLibraryFor(iconStyle: IconStyle): IconLibrary {
+  return ICON_LIBRARY_BY_STYLE[iconStyle];
+}
+
 export function legalPagesFor(region: Region, paymentEnabled: boolean): LegalPage[] {
   return [
     'privacy',
@@ -201,6 +208,11 @@ export function suggestDatabase(auth: AuthConfig): DatabaseConfig['provider'] {
 
 export function dockerfileFor(target: DeploymentTarget): boolean {
   return DOCKER_TARGETS.includes(target);
+}
+
+/** Moods in canonical order, so prompt answers and defaults compare equal */
+export function sortMoods(moods: readonly Mood[]): Mood[] {
+  return MOODS.filter((mood) => moods.includes(mood));
 }
 
 export function sortSections(sections: readonly SectionKey[]): SectionKey[] {
@@ -478,13 +490,13 @@ export function buildDesignDefaults(hints: Partial<DesignConfig>): DesignConfig 
   return {
     ...merged,
     referenceSites: [...merged.referenceSites],
-    mood: [...merged.mood],
+    mood: sortMoods(merged.mood),
     componentStyle: coherent('componentStyle'),
     buttonStyle: coherent('buttonStyle'),
     background: coherent('background'),
     shadow: coherent('shadow'),
     borderRadius: coherent('borderRadius'),
-    iconLibrary: ICON_LIBRARY_BY_STYLE[merged.iconStyle],
+    iconLibrary: iconLibraryFor(merged.iconStyle),
     // The generator only renders a secondary color for dual-tone palettes
     ...(merged.paletteMode === 'dual-tone' && secondaryColor ? { secondaryColor } : {}),
   };
