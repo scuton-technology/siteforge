@@ -19,7 +19,8 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9
+          # pnpm 9 rejects pnpm-workspace.yaml without `packages`; pnpm 11 needs Node >= 22.13
+          version: 10
 
       - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
@@ -33,8 +34,23 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
+      - name: Lint
+        # ESLint 10 needs Node >= 20.19 (dev tooling only; the CLI supports Node 18)
+        if: matrix.node-version != '18.x'
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
       - name: Build
         run: pnpm build
 
       - name: Smoke test CLI
         run: node dist/cli.js --version
+
+      - name: Smoke test init
+        working-directory: ${{ runner.temp }}
+        run: |
+          node "$GITHUB_WORKSPACE/dist/cli.js" init ci-smoke --yes --preset saas-az
+          test -s ci-smoke/CLAUDE.md
+          test -s ci-smoke/.siteforge.json
