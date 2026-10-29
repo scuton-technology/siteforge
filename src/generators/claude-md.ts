@@ -455,7 +455,7 @@ export default {
 Work through these in order. Complete each step before moving to the next:
 
 1. **Setup dependencies** — install all packages listed in Tech Stack section
-2. **Configure Tailwind** — add design tokens to \`tailwind.config.ts\`
+2. **Configure Tailwind 4** — \`postcss.config.mjs\` + design tokens in the \`@theme\` block of \`app/globals.css\`
 3. **Setup fonts** — configure \`next/font\` in \`app/layout.tsx\`
 4. **Create global styles** — \`app/globals.css\` with CSS variables
 ${regional.languages.length > 1 ? '5. **Setup i18n** — create `messages/` directory with all language files, configure middleware\n6. **Create layout** — `app/[locale]/layout.tsx` with providers' : '5. **Create layout** — `app/layout.tsx` with providers'}
@@ -529,88 +529,89 @@ function generatePaymentInstructions(
   return (baseInstructions[provider] ?? `- Integrate ${provider} following their official docs`) + modelsText;
 }
 
+/** Monochromatic scale: Tailwind shade → brightness factor for adjustBrightness() */
+const MONOCHROMATIC_SHADES: Array<[number, number]> = [
+  [50, 0.95],
+  [100, 0.88],
+  [200, 0.75],
+  [300, 0.55],
+  [400, 0.25],
+  [500, 0],
+  [600, -0.15],
+  [700, -0.3],
+  [800, -0.45],
+  [900, -0.6],
+  [950, -0.75],
+];
+
+/**
+ * Color tokens as a Tailwind 4 `@theme` block (CSS-first config).
+ * `--color-<name>` makes `bg-<name>`, `text-<name>`, … available.
+ */
 function generateColorConfig(
   primaryHex: string,
   mode: string,
   secondaryHex?: string
 ): string {
-  if (mode === 'monochromatic') {
-    return `Configure in \`tailwind.config.ts\` — monochromatic with 11 shades:
-\`\`\`ts
-theme: {
-  extend: {
-    colors: {
-      primary: {
-        50:  '${adjustBrightness(primaryHex, 0.95)}',
-        100: '${adjustBrightness(primaryHex, 0.88)}',
-        200: '${adjustBrightness(primaryHex, 0.75)}',
-        300: '${adjustBrightness(primaryHex, 0.55)}',
-        400: '${adjustBrightness(primaryHex, 0.25)}',
-        500: '${primaryHex}',        // base
-        600: '${adjustBrightness(primaryHex, -0.15)}',
-        700: '${adjustBrightness(primaryHex, -0.30)}',
-        800: '${adjustBrightness(primaryHex, -0.45)}',
-        900: '${adjustBrightness(primaryHex, -0.60)}',
-        950: '${adjustBrightness(primaryHex, -0.75)}',
-        DEFAULT: '${primaryHex}',
-        foreground: '#ffffff',
-      },
-    },
-  },
-}
-\`\`\`
+  const theme = (vars: Array<[string, string]>, heading: string, note: string): string =>
+    [
+      `${heading} — add to the \`@theme\` block in \`app/globals.css\` (Tailwind 4 has no \`tailwind.config.ts\`):`,
+      '```css',
+      '@theme {',
+      ...vars.map(([name, value]) => `  --color-${name}: ${value};`),
+      '}',
+      '```',
+      ...(note ? ['', `> ${note}`] : []),
+    ].join('\n');
 
-> Use \`bg-primary-50\` for subtle backgrounds, \`bg-primary-500\` for main CTAs, \`bg-primary-900\` for strong emphasis.`;
+  const primary: Array<[string, string]> = [
+    ['primary', primaryHex],
+    ['primary-foreground', '#ffffff'],
+  ];
+
+  if (mode === 'monochromatic') {
+    return theme(
+      [
+        ...primary,
+        ...MONOCHROMATIC_SHADES.map(([shade, factor]): [string, string] => [
+          `primary-${shade}`,
+          factor === 0 ? primaryHex : adjustBrightness(primaryHex, factor),
+        ]),
+      ],
+      'Monochromatic with 11 shades',
+      'Use `bg-primary-50` for subtle backgrounds, `bg-primary-500` for main CTAs, `bg-primary-900` for strong emphasis.'
+    );
   }
 
   if (mode === 'dual-tone' && secondaryHex) {
-    return `Configure in \`tailwind.config.ts\` — dual tone:
-\`\`\`ts
-theme: {
-  extend: {
-    colors: {
-      primary: { DEFAULT: '${primaryHex}', foreground: '#ffffff' },
-      secondary: { DEFAULT: '${secondaryHex}', foreground: '#ffffff' },
-    },
-  },
-}
-\`\`\``;
+    return theme(
+      [...primary, ['secondary', secondaryHex], ['secondary-foreground', '#ffffff']],
+      'Dual tone',
+      ''
+    );
   }
 
   if (mode === 'triadic') {
     const [c2, c3] = triadicColors(primaryHex);
-    return `Configure in \`tailwind.config.ts\` — triadic harmony:
-\`\`\`ts
-theme: {
-  extend: {
-    colors: {
-      primary: { DEFAULT: '${primaryHex}', foreground: '#ffffff' },
-      accent1: { DEFAULT: '${c2}', foreground: '#ffffff' },
-      accent2: { DEFAULT: '${c3}', foreground: '#ffffff' },
-    },
-  },
-}
-\`\`\`
-
-> These three colors are evenly spaced on the color wheel for maximum harmony.`;
+    return theme(
+      [
+        ...primary,
+        ['accent1', c2],
+        ['accent1-foreground', '#ffffff'],
+        ['accent2', c3],
+        ['accent2-foreground', '#ffffff'],
+      ],
+      'Triadic harmony',
+      'These three colors are evenly spaced on the color wheel for maximum harmony.'
+    );
   }
 
   // single-accent (default)
-  return `Configure in \`tailwind.config.ts\`:
-\`\`\`ts
-theme: {
-  extend: {
-    colors: {
-      primary: {
-        DEFAULT: '${primaryHex}',
-        foreground: '#ffffff',
-      },
-    },
-  },
-}
-\`\`\`
-
-> Use the primary color sparingly as a single accent against neutral grayscale.`;
+  return theme(
+    primary,
+    'Single accent',
+    'Use the primary color sparingly as a single accent against neutral grayscale.'
+  );
 }
 
 function generateDeploymentInstructions(target: string, projectName: string): string {

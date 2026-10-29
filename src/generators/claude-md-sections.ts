@@ -273,7 +273,7 @@ export function generateFileStructure(config: SiteforgeConfig): string {
   lines.push('├── app/');
   lines.push(`│   ├── ${localePrefix}layout.tsx          # Root layout with fonts + providers`);
   lines.push(`│   ├── ${localePrefix}page.tsx            # Home page (imports all sections)`);
-  lines.push(`│   ├── ${localePrefix}globals.css         # Global styles + CSS variables`);
+  lines.push('│   ├── globals.css            # Tailwind 4 @import + @theme design tokens');
 
   seo.legalPages.forEach((page) => {
     lines.push(`│   ├── ${page}/page.tsx         # Legal page`);
@@ -313,7 +313,7 @@ export function generateFileStructure(config: SiteforgeConfig): string {
   }
 
   lines.push('├── public/                    # Static assets');
-  lines.push('├── tailwind.config.ts');
+  lines.push('├── postcss.config.mjs         # @tailwindcss/postcss (no tailwind.config.ts)');
   lines.push('├── tsconfig.json');
   lines.push('├── next.config.ts');
   lines.push('├── .env.example');

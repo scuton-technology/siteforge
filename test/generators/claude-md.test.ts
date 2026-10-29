@@ -126,11 +126,36 @@ describe('generateClaudeMd', () => {
       makeConfig({ design: { paletteMode: 'dual-tone', secondaryColor: '#f97316' } })
     );
 
-    expect(mono).toContain("500: '#6366f1'");
-    expect(mono).toContain('950:');
-    expect(triadic).toContain('accent1:');
-    expect(triadic).toContain('accent2:');
-    expect(dual).toContain("secondary: { DEFAULT: '#f97316'");
+    expect(mono).toContain('--color-primary-500: #6366f1;');
+    expect(mono).toContain('--color-primary-950:');
+    expect(triadic).toContain('--color-accent1:');
+    expect(triadic).toContain('--color-accent2:');
+    expect(dual).toContain('--color-secondary: #f97316;');
+  });
+
+  it('configures Tailwind 4 via @theme and never asks for tailwind.config.ts', () => {
+    for (const paletteMode of ['single-accent', 'monochromatic', 'dual-tone', 'triadic'] as const) {
+      const output = generateClaudeMd(
+        makeConfig({ design: { paletteMode, secondaryColor: '#f97316' } })
+      );
+      const mentions = output.split('\n').filter((line) => line.includes('tailwind.config.ts'));
+
+      expect(output).toContain('@theme {');
+      // Only prohibitions may mention the legacy config file
+      for (const line of mentions) expect(line).toMatch(/do \*{0,2}not|\bno `?tailwind\.config\.ts/i);
+    }
+  });
+
+  it('places globals.css at the app root and lists postcss.config.mjs', () => {
+    const output = generateClaudeMd(
+      makeConfig({
+        regional: { languages: ['az', 'en'], defaultLanguage: 'az', i18nLibrary: 'next-intl' },
+      })
+    );
+
+    expect(output).toContain('│   ├── globals.css');
+    expect(output).not.toContain('[locale]/globals.css');
+    expect(output).toContain('postcss.config.mjs');
   });
 
   it('includes i18n, payment, auth and CMS sections only when enabled', () => {
