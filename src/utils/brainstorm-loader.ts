@@ -2,39 +2,46 @@
  * Brainstorm Context Loader
  *
  * Reads .siteforge/brainstorm.json (produced by /siteforge-brainstorm
- * slash command in Claude Code) and returns typed BrainstormContext.
+ * slash command in Claude Code) and validates it against the brainstorm
+ * schema. The caller decides whether a missing/invalid file is fatal
+ * (`--brainstorm`) or just ignored with a warning (auto-detection).
  */
 
 import path from 'node:path';
 import fs from 'fs-extra';
+import { parseBrainstorm } from './config-schema.js';
 import type { BrainstormContext } from '../types/config.js';
 
-const BRAINSTORM_PATH = '.siteforge/brainstorm.json';
+export const BRAINSTORM_PATH = '.siteforge/brainstorm.json';
 
-export async function loadBrainstorm(): Promise<BrainstormContext | null> {
-  const filePath = path.resolve(process.cwd(), BRAINSTORM_PATH);
+export type BrainstormLoadResult =
+  | { status: 'missing'; path: string }
+  | { status: 'invalid'; path: string; errors: string[] }
+  | { status: 'loaded'; path: string; brainstorm: BrainstormContext };
+
+export async function loadBrainstorm(cwd: string = process.cwd()): Promise<BrainstormLoadResult> {
+  const filePath = path.resolve(cwd, BRAINSTORM_PATH);
 
   if (!(await fs.pathExists(filePath))) {
-    return null;
+    return { status: 'missing', path: filePath };
   }
 
+  let data: unknown;
   try {
-    const data = (await fs.readJson(filePath)) as BrainstormContext;
-
-    // Minimal validation — ensure required fields exist
-    if (!data.productName || !data.productType) {
-      console.warn(
-        '⚠ brainstorm.json is missing required fields, ignoring.'
-      );
-      return null;
-    }
-
-    return data;
+    // Strip a UTF-8 BOM — some Windows editors add one and JSON.parse rejects it
+    const raw = (await fs.readFile(filePath, 'utf-8')).replace(/^\uFEFF/, '');
+    data = JSON.parse(raw);
   } catch (err) {
-    console.warn(
-      `⚠ Failed to parse ${BRAINSTORM_PATH}:`,
-      err instanceof Error ? err.message : err
-    );
-    return null;
+    return {
+      status: 'invalid',
+      path: filePath,
+      errors: [`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`],
+    };
   }
+
+  const parsed = parseBrainstorm(data);
+  if (!parsed.success) {
+    return { status: 'invalid', path: filePath, errors: parsed.errors };
+  }
+  return { status: 'loaded', path: filePath, brainstorm: parsed.data };
 }

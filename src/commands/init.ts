@@ -26,7 +26,12 @@ export interface InitOptions {
 
 export async function runInit(options: InitOptions): Promise<void> {
   // 1. Load brainstorm context if available
-  const brainstorm = await loadBrainstorm();
+  const loaded = await loadBrainstorm();
+  if (loaded.status === 'invalid') {
+    console.warn(chalk.yellow('⚠'), `Ignoring invalid ${loaded.path}:`);
+    for (const error of loaded.errors) console.warn(chalk.dim(`  - ${error}`));
+  }
+  const brainstorm = loaded.status === 'loaded' ? loaded.brainstorm : null;
   if (brainstorm) {
     console.log(
       chalk.green('✓'),
