@@ -222,6 +222,37 @@ const STYLE_RULES: Record<DesignStyle, StyleRules> = {
   },
 };
 
+/** Sub-choices governed by the coherence rules */
+export type CoherenceKey =
+  | 'componentStyle'
+  | 'buttonStyle'
+  | 'background'
+  | 'shadow'
+  | 'borderRadius';
+
+export const COHERENCE_KEYS: readonly CoherenceKey[] = [
+  'componentStyle',
+  'buttonStyle',
+  'background',
+  'shadow',
+  'borderRadius',
+];
+
+/** The fallback sub-choices for a style (always coherent with it) */
+export function getStyleDefaults(style: DesignStyle): Pick<DesignConfig, CoherenceKey> {
+  return { ...STYLE_RULES[style].defaults };
+}
+
+/** Whether `value` is an acceptable `key` sub-choice for `style` */
+export function isCompatible<K extends CoherenceKey>(
+  style: DesignStyle,
+  key: K,
+  value: DesignConfig[K]
+): boolean {
+  const allowed: readonly string[] = STYLE_RULES[style][key];
+  return allowed.includes(value);
+}
+
 /**
  * Resolves coherence between high-level style and sub-choices.
  * Returns the corrected DesignConfig plus warnings that will be
